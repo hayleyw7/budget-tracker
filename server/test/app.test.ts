@@ -1,0 +1,106 @@
+import request from 'supertest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+import { MemoryTransactionStore } from '../src/transaction-store.js';
+import type { Transaction } from '../src/types.js';
+
+const paycheck: Transaction = {
+  id: 'income-1',
+  date: '2026-08-01',
+  description: 'August paycheck',
+  amount: 3200,
+  type: 'income',
+  category: 'Salary',
+};
+
+const groceries: Transaction = {
+  id: 'expense-1',
+  date: '2026-08-03',
+  description: 'Weekly groceries',
+  amount: 86.42,
+  type: 'expense',
+  category: 'Food',
+};
+
+describe('transaction API', () => {
+  let store: MemoryTransactionStore;
+  let app: ReturnType<typeof createApp>;
+
+  beforeEach(() => {
+    store = new MemoryTransactionStore([paycheck, groceries]);
+    app = createApp(store);
+  });
+
+  it('lists and filters transactions', async () => {
+    const all = await request(app).get('/api/transactions').expect(200);
+    expect(all.body).toEqual([groceries, paycheck]);
+
+    const filtered = await request(app)
+      .get('/api/transactions?type=expense&category=food&search=GROCER')
+      .expect(200);
+    expect(filtered.body).toEqual([groceries]);
+  });
+
+  it('creates a validated transaction', async () => {
+    const input = {
+      date: '2026-08-04',
+      description: 'Electric bill',
+      amount: 74.25,
+      type: 'expense',
+      category: 'Utilities',
+    };
+
+    const response = await request(app).post('/api/transactions').send(input).expect(201);
+    expect(response.body).toMatchObject(input);
+    expect(response.body.id).toEqual(expect.any(String));
+    expect(await store.read()).toHaveLength(3);
+  });
+
+  it('rejects invalid transaction data', async () => {
+    const response = await request(app)
+      .post('/api/transactions')
+      .send({ ...groceries, amount: -1, description: '' })
+      .expect(400);
+
+    expect(response.body.error).toBe('Invalid request');
+    expect(response.body.issues).toHaveLength(2);
+  });
+
+  it('updates an existing transaction', async () => {
+    const input = {
+      date: groceries.date,
+      description: 'Groceries and toiletries',
+      amount: 101.19,
+      type: groceries.type,
+      category: groceries.category,
+    };
+
+    const response = await request(app)
+      .put(`/api/transactions/${groceries.id}`)
+      .send(input)
+      .expect(200);
+    expect(response.body).toEqual({ id: groceries.id, ...input });
+  });
+
+  it('deletes an existing transaction', async () => {
+    await request(app).delete(`/api/transactions/${groceries.id}`).expect(204);
+    expect(await store.read()).toEqual([paycheck]);
+  });
+
+  it('returns 404 for missing updates and deletes', async () => {
+    await request(app)
+      .put('/api/transactions/missing')
+      .send({ ...groceries, id: undefined })
+      .expect(404);
+    await request(app).delete('/api/transactions/missing').expect(404);
+  });
+
+  it('calculates the financial summary', async () => {
+    const response = await request(app).get('/api/summary').expect(200);
+    expect(response.body).toEqual({
+      totalIncome: 3200,
+      totalExpenses: 86.42,
+      balance: 3113.58,
+    });
+  });
+});
