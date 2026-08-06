@@ -125,7 +125,9 @@ Choose and document one improvement that provides genuine user value. Possibilit
 - CSV import
 - Inline transaction editing
 
-This branch intentionally contains only the assignment's core requirements. The enhancement will be developed on its own branch, and its decision, rationale, and implementation details will be recorded in `WRITEUP.md`.
+### Implemented: automatic category suggestions
+
+The transaction form now suggests a category as a description is entered. Suggestions use a small, transparent set of type-specific keywords (for example, “groceries” suggests `Food`, while an income “paycheck” suggests `Salary`). A suggestion is never locked in: users can replace or clear it, and subsequent description changes preserve their manual choice. Existing categories remain available through the category field's browser suggestions.
 
 ## Submission Checklist
 
@@ -134,7 +136,7 @@ This branch intentionally contains only the assignment's core requirements. The 
 - [x] Transactions can be created, viewed, updated, and deleted.
 - [x] Summary totals are correct.
 - [x] Filters and search work.
-- [ ] One meaningful enhancement is complete and documented.
+- [x] One meaningful enhancement is complete and documented.
 - [x] TypeScript types are meaningful and avoid unnecessary `any` usage.
 - [x] Accessibility basics are covered.
 - [x] No environment variables are required.
