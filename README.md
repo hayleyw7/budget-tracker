@@ -36,8 +36,7 @@ budget-tracker/
 ├── server/                 # Express REST API and JSON data store
 ├── docs/
 │   ├── assignment-brief.md
-│   ├── assignment-brief.pdf
-│   └── implementation-guides/
+│   └── assignment-brief.pdf
 ├── README.md
 ├── package.json            # Shared development commands
 └── WRITEUP.md              # Added with the final enhancement
@@ -143,8 +142,6 @@ The transaction form suggests a category as a description is entered. A small ty
 
 ## Documentation
 
-- [Core application implementation guide](docs/implementation-guides/core-application.md)
-- [AI enhancement implementation guide](docs/implementation-guides/enhancements.md)
 - [Project writeup](WRITEUP.md)
 - Original assignment brief: [Markdown](docs/assignment-brief.md) · [PDF](docs/assignment-brief.pdf)
 
