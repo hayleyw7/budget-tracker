@@ -2,7 +2,7 @@
 
 A full-stack personal budget tracker for recording income and expenses, reviewing financial totals, and searching or filtering transaction history.
 
-The original take-home exercise is available in [docs/assignment-brief.pdf](docs/assignment-brief.pdf).
+The original take-home exercise is available as [Markdown](docs/assignment-brief.md) or [PDF](docs/assignment-brief.pdf).
 
 ## Core Features
 
@@ -35,7 +35,9 @@ budget-tracker/
 ├── client/                 # React frontend
 ├── server/                 # Express REST API and JSON data store
 ├── docs/
-│   └── assignment-brief.pdf
+│   ├── assignment-brief.md
+│   ├── assignment-brief.pdf
+│   └── implementation-guides/
 ├── README.md
 ├── package.json            # Shared development commands
 └── WRITEUP.md              # Added with the final enhancement
@@ -144,7 +146,7 @@ The transaction form suggests a category as a description is entered. A small ty
 - [Core application implementation guide](docs/implementation-guides/core-application.md)
 - [AI enhancement implementation guide](docs/implementation-guides/enhancements.md)
 - [Project writeup](WRITEUP.md)
-- [Original assignment brief](docs/assignment-brief.pdf)
+- Original assignment brief: [Markdown](docs/assignment-brief.md) · [PDF](docs/assignment-brief.pdf)
 
 ## Submission Checklist
 
