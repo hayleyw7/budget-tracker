@@ -2,7 +2,7 @@
 
 ## What I Built
 
-I built a full-stack personal budget tracker with a React and TypeScript frontend and an Express and TypeScript API. Users can create, update, delete, search, and filter income and expense transactions, while the dashboard calculates income, expenses, and current balance. Transactions persist in a local JSON file, keeping the project easy to run without database setup. The interface uses semantic structure, associated labels, visible focus states, status messages, and responsive layouts.
+I built a full-stack personal budget tracker with a React and TypeScript frontend and an Express and TypeScript API. Users can create, delete, search, and filter income and expense transactions in the interface, while the API also provides the required update endpoint. The dashboard calculates income, expenses, and current balance. Transactions persist in a local JSON file, keeping the project easy to run without database setup. The interface uses semantic structure, associated labels, visible focus states, status messages, and responsive layouts.
 
 ## Notable Decisions
 

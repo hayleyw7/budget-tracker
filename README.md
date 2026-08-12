@@ -8,7 +8,7 @@ The original take-home exercise is available as [Markdown](docs/assignment-brief
 
 - View all transactions in a table or card list.
 - Add a transaction with client-side validation.
-- Update and delete existing transactions.
+- Delete existing transactions in the UI; update support is available through the REST API.
 - See total income, total expenses, and current balance at a glance.
 - Filter transactions by income or expense type and category.
 - Search transaction descriptions.
@@ -149,7 +149,7 @@ The transaction form suggests a category as a description is entered. A small ty
 
 - [x] The app starts locally from the documented commands.
 - [x] All required API endpoints work.
-- [x] Transactions can be created, viewed, updated, and deleted.
+- [x] Transactions can be created, viewed, and deleted in the UI; updates are supported by the required API endpoint.
 - [x] Summary totals are correct.
 - [x] Filters and search work.
 - [x] One meaningful enhancement is complete and documented.
