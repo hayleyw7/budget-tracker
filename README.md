@@ -2,13 +2,13 @@
 
 A full-stack personal budget tracker for recording income and expenses, reviewing financial totals, and searching or filtering transaction history.
 
-The original take-home exercise is available in [docs/assignment-brief.pdf](docs/assignment-brief.pdf).
+The original take-home exercise is available as [Markdown](docs/assignment-brief.md) or [PDF](docs/assignment-brief.pdf).
 
 ## Core Features
 
 - View all transactions in a table or card list.
 - Add a transaction with client-side validation.
-- Update and delete existing transactions.
+- Delete existing transactions in the UI; update support is available through the REST API.
 - See total income, total expenses, and current balance at a glance.
 - Filter transactions by income or expense type and category.
 - Search transaction descriptions.
@@ -35,6 +35,7 @@ budget-tracker/
 ├── client/                 # React frontend
 ├── server/                 # Express REST API and JSON data store
 ├── docs/
+│   ├── assignment-brief.md
 │   └── assignment-brief.pdf
 ├── README.md
 ├── package.json            # Shared development commands
@@ -55,13 +56,28 @@ Start the API and frontend together:
 npm run dev
 ```
 
-Open <http://localhost:5173>. Vite proxies `/api` requests to the Express server at <http://localhost:3001>.
+`npm run dev` starts both services in watch mode:
+
+| URL | Purpose |
+| --- | --- |
+| <http://localhost:5173> | Budget Tracker web application |
+| <http://localhost:3001> | API information and links |
+| <http://localhost:3001/api/health> | API health check; returns `{"status":"ok"}` |
+
+Open the frontend URL to use the application. Vite proxies browser `/api` requests to the Express server. Press `Ctrl+C` in the terminal to stop both services.
 
 The JSON data file is created automatically at `server/data/transactions.json` after the first transaction is saved. It is intentionally ignored by Git so each local checkout starts empty.
 
 ## Environment Variables
 
-No environment variables are required. The API uses port `3001` by default and accepts a `PORT` environment variable when another port is needed.
+AI suggestions use a Groq API key. Copy `.env.example` to the ignored root `.env.local`, then add a key. The server loads `.env.local` before `.env`; never commit the key or expose it through a `VITE_` variable:
+
+```dotenv
+GROQ_API_KEY=your-key
+GROQ_MODEL=llama-3.1-8b-instant
+```
+
+`GROQ_MODEL` is optional and defaults to `llama-3.1-8b-instant`. Without a key, or whenever Groq is unavailable, the form retains its local keyword suggestion. The API uses port `3001` by default and accepts `PORT` when another port is needed.
 
 ## Available Commands
 
@@ -93,6 +109,9 @@ Additional fields are welcome when they support the chosen enhancement and are d
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
+| `GET` | `/` | Return API information and local links |
+| `GET` | `/api/health` | Check whether the API is running |
+| `POST` | `/api/category-suggestion` | Suggest a category using the configured AI provider |
 | `GET` | `/api/transactions` | List transactions; optionally filter by `type`, `category`, or description `search` |
 | `POST` | `/api/transactions` | Create a transaction |
 | `PUT` | `/api/transactions/:id` | Update a transaction |
@@ -117,28 +136,27 @@ The interface uses semantic sections and tables, associated form labels, visible
 
 ## Product Enhancement
 
-Choose and document one improvement that provides genuine user value. Possibilities from the assignment include:
+### AI-powered category suggestions
 
-- Automatic category suggestions
-- Spending insights or charts
-- Recurring transactions
-- CSV import
-- Inline transaction editing
+The transaction form suggests a category as a description is entered. A small type-specific keyword matcher responds immediately, then a debounced server request can replace that fallback with a Groq-generated category. The provider key remains server-side, provider failures degrade quietly to the local result, and stale requests cannot overwrite newer input. Suggestions are never locked in: users can replace or clear them, and subsequent description changes preserve that manual choice.
 
-This branch intentionally contains only the assignment's core requirements. The enhancement will be developed on its own branch, and its decision, rationale, and implementation details will be recorded in `WRITEUP.md`.
+## Documentation
+
+- [Project writeup](WRITEUP.md)
+- Original assignment brief: [Markdown](docs/assignment-brief.md) · [PDF](docs/assignment-brief.pdf)
 
 ## Submission Checklist
 
 - [x] The app starts locally from the documented commands.
 - [x] All required API endpoints work.
-- [x] Transactions can be created, viewed, updated, and deleted.
+- [x] Transactions can be created, viewed, and deleted in the UI; updates are supported by the required API endpoint.
 - [x] Summary totals are correct.
 - [x] Filters and search work.
-- [ ] One meaningful enhancement is complete and documented.
+- [x] One meaningful enhancement is complete and documented.
 - [x] TypeScript types are meaningful and avoid unnecessary `any` usage.
 - [x] Accessibility basics are covered.
-- [x] No environment variables are required.
-- [ ] `WRITEUP.md` contains a concise 400–600 word discussion of decisions, AI usage, the enhancement, and next steps.
+- [x] Optional environment variables and fallback behavior are documented.
+- [x] `WRITEUP.md` contains a concise discussion of decisions, AI usage, the enhancement, and next steps.
 
 ## Constraints
 
