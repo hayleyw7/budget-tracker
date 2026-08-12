@@ -139,7 +139,12 @@ The interface uses semantic sections and tables, associated form labels, visible
 
 The transaction form suggests a category as a description is entered. A small type-specific keyword matcher responds immediately, then a debounced server request can replace that fallback with a Groq-generated category. The provider key remains server-side, provider failures degrade quietly to the local result, and stale requests cannot overwrite newer input. Suggestions are never locked in: users can replace or clear them, and subsequent description changes preserve that manual choice.
 
-See [the enhancement implementation guide](docs/enhancements.md) for architecture, security, fallback behavior, and tests.
+## Documentation
+
+- [Core application implementation guide](docs/implementation-guides/core-application.md)
+- [AI enhancement implementation guide](docs/implementation-guides/enhancements.md)
+- [Project writeup](WRITEUP.md)
+- [Original assignment brief](docs/assignment-brief.pdf)
 
 ## Submission Checklist
 
