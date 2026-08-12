@@ -1,4 +1,4 @@
-import type { Summary, Transaction, TransactionFilters, TransactionInput } from './types';
+import type { Summary, Transaction, TransactionFilters, TransactionInput, TransactionType } from './types';
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -25,6 +25,13 @@ export function getTransactions(filters: TransactionFilters): Promise<Transactio
 
 export function getSummary(): Promise<Summary> {
   return request('/api/summary');
+}
+
+export function getCategorySuggestion(description: string, type: TransactionType, categories: string[]): Promise<{ category: string }> {
+  return request('/api/category-suggestion', {
+    method: 'POST',
+    body: JSON.stringify({ description, type, categories }),
+  });
 }
 
 export function createTransaction(input: TransactionInput): Promise<Transaction> {

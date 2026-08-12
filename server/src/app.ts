@@ -1,11 +1,12 @@
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { ZodError } from 'zod';
+import type { CategorySuggester } from './category-suggester.js';
 import { TransactionService } from './transaction-service.js';
 import type { TransactionStore } from './transaction-store.js';
-import { transactionFiltersSchema, transactionInputSchema } from './validation.js';
+import { categorySuggestionSchema, transactionFiltersSchema, transactionInputSchema } from './validation.js';
 
-export function createApp(store: TransactionStore) {
+export function createApp(store: TransactionStore, categorySuggester?: CategorySuggester) {
   const app = express();
   const transactions = new TransactionService(store);
 
@@ -14,6 +15,19 @@ export function createApp(store: TransactionStore) {
 
   app.get('/api/health', (_request, response) => {
     response.json({ status: 'ok' });
+  });
+
+  app.post('/api/category-suggestion', async (request, response) => {
+    const input = categorySuggestionSchema.parse(request.body);
+    if (!categorySuggester) {
+      response.status(503).json({ error: 'AI category suggestions are not configured' });
+      return;
+    }
+    try {
+      response.json({ category: await categorySuggester.suggest(input) });
+    } catch {
+      response.status(502).json({ error: 'AI category suggestion is temporarily unavailable' });
+    }
   });
 
   app.get('/api/transactions', async (request, response) => {

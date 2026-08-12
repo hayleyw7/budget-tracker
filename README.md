@@ -61,7 +61,14 @@ The JSON data file is created automatically at `server/data/transactions.json` a
 
 ## Environment Variables
 
-No environment variables are required. The API uses port `3001` by default and accepts a `PORT` environment variable when another port is needed.
+AI suggestions use a Groq API key. Copy `.env.example` to the ignored root `.env.local`, then add a key. The server loads `.env.local` before `.env`; never commit the key or expose it through a `VITE_` variable:
+
+```dotenv
+GROQ_API_KEY=your-key
+GROQ_MODEL=llama-3.1-8b-instant
+```
+
+`GROQ_MODEL` is optional and defaults to `llama-3.1-8b-instant`. Without a key, or whenever Groq is unavailable, the form retains its local keyword suggestion. The API uses port `3001` by default and accepts `PORT` when another port is needed.
 
 ## Available Commands
 
@@ -93,6 +100,7 @@ Additional fields are welcome when they support the chosen enhancement and are d
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
+| `POST` | `/api/category-suggestion` | Suggest a category using the configured AI provider |
 | `GET` | `/api/transactions` | List transactions; optionally filter by `type`, `category`, or description `search` |
 | `POST` | `/api/transactions` | Create a transaction |
 | `PUT` | `/api/transactions/:id` | Update a transaction |
@@ -117,17 +125,11 @@ The interface uses semantic sections and tables, associated form labels, visible
 
 ## Product Enhancement
 
-Choose and document one improvement that provides genuine user value. Possibilities from the assignment include:
+### AI-powered category suggestions
 
-- Automatic category suggestions
-- Spending insights or charts
-- Recurring transactions
-- CSV import
-- Inline transaction editing
+The transaction form suggests a category as a description is entered. A small type-specific keyword matcher responds immediately, then a debounced server request can replace that fallback with a Groq-generated category. The provider key remains server-side, provider failures degrade quietly to the local result, and stale requests cannot overwrite newer input. Suggestions are never locked in: users can replace or clear them, and subsequent description changes preserve that manual choice.
 
-### Implemented: automatic category suggestions
-
-The transaction form now suggests a category as a description is entered. Suggestions use a small, transparent set of type-specific keywords (for example, “groceries” suggests `Food`, while an income “paycheck” suggests `Salary`). A suggestion is never locked in: users can replace or clear it, and subsequent description changes preserve their manual choice. Existing categories remain available through the category field's browser suggestions.
+See [the enhancement implementation guide](docs/enhancements.md) for architecture, security, fallback behavior, and tests.
 
 ## Submission Checklist
 
@@ -139,8 +141,8 @@ The transaction form now suggests a category as a description is entered. Sugges
 - [x] One meaningful enhancement is complete and documented.
 - [x] TypeScript types are meaningful and avoid unnecessary `any` usage.
 - [x] Accessibility basics are covered.
-- [x] No environment variables are required.
-- [ ] `WRITEUP.md` contains a concise 400–600 word discussion of decisions, AI usage, the enhancement, and next steps.
+- [x] Optional environment variables and fallback behavior are documented.
+- [x] `WRITEUP.md` contains a concise discussion of decisions, AI usage, the enhancement, and next steps.
 
 ## Constraints
 

@@ -1,7 +1,9 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { suggestCategory, TransactionForm } from './TransactionForm';
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('suggestCategory', () => {
   it.each([
@@ -82,7 +84,7 @@ describe('TransactionForm', () => {
     await user.type(screen.getByLabelText('Description'), 'Weekly groceries');
 
     expect(screen.getByRole('combobox', { name: 'Category' })).toHaveValue('Food');
-    expect(screen.getByRole('status')).toHaveTextContent('Suggested from the description');
+    expect(screen.getByRole('status')).toHaveTextContent('Suggested locally');
 
     await user.clear(screen.getByRole('combobox', { name: 'Category' }));
     await user.type(screen.getByRole('combobox', { name: 'Category' }), 'Household');
@@ -104,7 +106,7 @@ describe('TransactionForm', () => {
 
     await user.click(screen.getByLabelText('Expense'));
     expect(screen.getByRole('combobox', { name: 'Category' })).toHaveValue('');
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Checking for an AI category');
   });
 
   it('updates an automatic suggestion as the description changes', async () => {
@@ -170,6 +172,23 @@ describe('TransactionForm', () => {
     await user.type(screen.getByLabelText('Description'), 'monthly rent');
 
     expect(screen.getByRole('combobox', { name: 'Category' })).toHaveValue('Housing');
-    expect(screen.getByRole('status')).toHaveTextContent('Suggested from the description');
+    expect(screen.getByRole('status')).toHaveTextContent('Suggested locally');
+  });
+
+  it('replaces the local fallback with a debounced AI suggestion', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ category: 'Travel' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<TransactionForm categories={['Travel']} isSaving={false} onSubmit={vi.fn()} />);
+
+    await user.type(screen.getByLabelText('Description'), 'Flight to Denver');
+    expect(screen.getByRole('status')).toHaveTextContent('Checking for an AI category');
+
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Category' })).toHaveValue('Travel'), { timeout: 1500 });
+    expect(screen.getByRole('status')).toHaveTextContent('Suggested with AI');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

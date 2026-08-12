@@ -1,133 +1,79 @@
-# Automatic Category Suggestions
+# AI-Powered Category Suggestions
 
-This enhancement helps users categorize a transaction while they type its description. It is entirely client-side: it does not change the transaction model, API endpoints, server validation, or JSON storage. The implementation uses a small keyword map, React state, and the existing category input. No package or external service was added.
+## Overview
 
-**Files changed**
+The form suggests a category while the user enters a transaction description. A deterministic keyword matcher responds immediately, while a debounced request asks Groq for a more flexible classification. If AI is not configured or the provider fails, the local result remains usable. The transaction model and JSON persistence are unchanged.
 
-- `client/src/components/TransactionForm.tsx` contains all suggestion rules and form behavior. The enhancement-specific code is at lines 10–32, 44–54, 70, 90, 133, 143, and 150–175.
-- `client/src/components/TransactionForm.test.tsx` contains matcher and form-interaction coverage at lines 6–175.
-- `client/src/styles.css` lines 155–156 lay out the category field and style the explanatory note with the `.form-field` and `.field-note` classes.
-- `README.md` lines 128–130 records which enhancement was chosen and summarizes its user value. Line 139 marks the enhancement checklist item complete.
-- `docs/enhancements.md` contains the detailed implementation explanation.
-- `client/package.json`, `package.json`, and `package-lock.json` pin the test-only `jsdom` dependency to `26.1.0` and `@testing-library/jest-dom` to `6.6.3`. These versions support the documented Node 20 runtime and allow Vitest to run consistently.
+## Files and Responsibilities
 
-Line numbers describe commit `80d9809` and may move as the files are edited in later commits. The function and variable names below are more durable references.
+- `client/src/components/TransactionForm.tsx` owns local rules, debounce state, stale-request protection, manual overrides, and accessible feedback.
+- `client/src/api.ts` calls this application's `/api/category-suggestion` endpoint; provider credentials never enter the browser.
+- `server/src/category-suggester.ts` defines the injectable provider contract and the Groq implementation.
+- `server/src/app.ts` exposes the validated endpoint and converts configuration/provider failures into safe responses.
+- `server/src/index.ts` loads root environment files and creates the provider only when `GROQ_API_KEY` exists.
+- `server/src/validation.ts` limits description, transaction type, and existing categories before provider code runs.
+- `.env.example` documents names only and contains no secret.
+- Client and server tests cover matching, interaction, API boundaries, failure behavior, and provider response parsing.
 
-**Rules and matching: `TransactionForm.tsx` lines 10–32**
+## Client Behavior
 
-The `categoryRules` constant is a `Record<TransactionType, ...>`. That type requires one rule list for each valid `TransactionType`: `expense` and `income`. Every list item has a `category` to suggest and a `keywords` array to search for.
+`suggestCategory(description, type)` searches ordered, type-specific keyword rules. For example, an expense containing “groceries” maps to `Food`, while an income containing “paycheck” maps to `Salary`. The form applies this result immediately so suggestion behavior does not depend on network access.
 
-```tsx
-const categoryRules: Record<TransactionType, Array<{ category: string; keywords: string[] }>> = {
-  expense: [
-    { category: 'Food', keywords: ['grocery', 'groceries', 'restaurant', 'lunch', 'dinner', 'coffee'] },
-    { category: 'Housing', keywords: ['rent', 'mortgage'] },
-    // Additional expense rules...
-  ],
-  income: [
-    { category: 'Salary', keywords: ['paycheck', 'payroll', 'salary', 'wages'] },
-    // Additional income rules...
-  ],
-};
+When a trimmed description has at least two characters, a `useEffect` waits 350 milliseconds and calls:
+
+```ts
+getCategorySuggestion(description.trim(), type, categories)
 ```
 
-The exported `suggestCategory(description, type)` function performs the lookup. Its parameters are the current `description` string and current `type`. The function converts the description to lowercase using `toLocaleLowerCase()`, selects `categoryRules[type]`, and uses `find()` plus `some()` to return the first category with a matching keyword. The `?? ''` fallback returns an empty string when nothing matches.
+Typing again clears the pending timeout. Effect cleanup also marks the request as cancelled, so an older response cannot overwrite a newer description, type, or manual category. A successful response replaces the fallback and labels it “Suggested with AI.” A failed request is intentionally ignored because the local suggestion already provides the recovery path.
 
-```tsx
-export function suggestCategory(description: string, type: TransactionType) {
-  const normalizedDescription = description.toLocaleLowerCase();
-  return categoryRules[type].find(({ keywords }) =>
-    keywords.some((keyword) => normalizedDescription.includes(keyword)),
-  )?.category ?? '';
-}
+`categoryWasEdited` protects user intent. Changing or clearing Category sets this guard, stops future automatic replacements, and clears the suggestion label. A successful transaction save resets the guard for the next entry.
+
+Status text distinguishes “Checking for an AI category,” “Suggested locally,” and “Suggested with AI.” The category input uses `aria-describedby` when a suggestion note is present, and status messages are announced without interrupting input.
+
+## Server and Provider Boundary
+
+The browser sends only the description, transaction type, and up to 100 existing category names:
+
+```http
+POST /api/category-suggestion
+Content-Type: application/json
+
+{"description":"Flight to Denver","type":"expense","categories":["Travel"]}
 ```
 
-For example, `suggestCategory('Weekly groceries', 'expense')` returns `Food`. The same description as an `income` returns an empty string because income and expense rules are intentionally separate. `suggestCategory('August Paycheck', 'income')` returns `Salary`; capitalization does not matter.
+`categorySuggestionSchema` trims and validates the payload. The endpoint returns `503` when AI is not configured and `502` when the provider fails. Neither response exposes provider details or credentials.
 
-**State and update functions: `TransactionForm.tsx` lines 38–54**
+`GroqCategorySuggester` makes the provider request from the server with the bearer key. It uses temperature zero, JSON Object Mode, and a short output limit. Its system instruction asks for one short category, prefers an existing category when appropriate, and tells the model to ignore instructions embedded in the transaction description. The implementation rejects HTTP failures, absent content, malformed JSON, empty categories, and categories longer than 60 characters.
 
-The existing `TransactionForm` component owns the form state. Two existing state values participate in matching: `description`/`setDescription` and `type`/`setType`. The enhancement uses the existing `category`/`setCategory` state and adds `categoryWasEdited`/`setCategoryWasEdited`:
+## Configuration and Security
 
-```tsx
-const [description, setDescription] = useState('');
-const [type, setType] = useState<TransactionType>('expense');
-const [category, setCategory] = useState('');
-const [categoryWasEdited, setCategoryWasEdited] = useState(false);
+Copy `.env.example` to `.env.local` and set:
+
+```dotenv
+GROQ_API_KEY=your-key
+GROQ_MODEL=llama-3.1-8b-instant
 ```
 
-`categoryWasEdited` is the safeguard against overwriting the user. It starts as `false`, which permits suggestions. The `updateDescription(nextDescription)` function stores each new description and requests a new suggestion only while `categoryWasEdited` is false. The `updateType(nextType)` function does the same when the user switches between Expense and Income.
+Both `.env.local` and `.env` are ignored by Git. `GROQ_MODEL` is optional. No key is stored in client code, included in the suggestion request, logged by the endpoint, or committed in the example file.
 
-```tsx
-function updateDescription(nextDescription: string) {
-  setDescription(nextDescription);
-  if (!categoryWasEdited) setCategory(suggestCategory(nextDescription, type));
-}
+## Test Coverage
 
-function updateType(nextType: TransactionType) {
-  setType(nextType);
-  if (!categoryWasEdited) setCategory(suggestCategory(description, nextType));
-}
+Client tests verify every local category rule, wrong-type and unknown descriptions, deterministic match order, immediate fallback behavior, debounced AI replacement, manual override preservation, reset behavior, and the exact backend request without a provider key.
+
+Server tests verify endpoint validation, configured and missing providers, safe provider-failure responses, authorization headers, JSON-mode request structure, trimmed output, and rejection of HTTP errors or malformed provider output. Run all verification from the repository root:
+
+```bash
+npm test
+npm run typecheck
+npm run build
 ```
 
-The description input calls `updateDescription(event.target.value)` at line 90. The Expense and Income radio inputs call `updateType('expense')` and `updateType('income')` at lines 133 and 143. This means suggestions react to both relevant inputs without a `useEffect` or additional render cycle.
+## Data Flow
 
-**Manual override and reset: `TransactionForm.tsx` lines 56–70 and 150–175**
-
-The category input remains an ordinary required text input. Its `onChange` handler first saves the user-entered value with `setCategory(event.target.value)`, then calls `setCategoryWasEdited(true)`. From that point onward, `updateDescription` and `updateType` preserve the manual value because their `if (!categoryWasEdited)` condition is false.
-
-```tsx
-onChange={(event) => {
-  setCategory(event.target.value);
-  setCategoryWasEdited(true);
-}}
-```
-
-Clearing the category also counts as a manual decision. Later description changes therefore do not immediately refill a field the user deliberately cleared. When `handleSubmit()` receives `true` from the `onSubmit` prop, it clears the form and calls `setCategoryWasEdited(false)` at line 70. The next transaction can then receive automatic suggestions again.
-
-The existing `list="category-suggestions"` and `<datalist>` are unchanged, so categories from saved transactions remain available as browser suggestions. Automatic suggestions complement this existing behavior rather than replacing it.
-
-**Accessible feedback: `TransactionForm.tsx` lines 150–175; `styles.css` lines 155–156**
-
-The note appears only when `category` contains an automatically suggested value and `categoryWasEdited` is still false:
-
-```tsx
-{category && !categoryWasEdited && (
-  <span className="field-note" id="category-suggestion-note" role="status">
-    Suggested from the description — you can change it.
-  </span>
-)}
-```
-
-The explicit `<label htmlFor="transaction-category">` and matching input `id` keep the field's accessible name as `Category`. The note is outside the label so its sentence does not accidentally become part of that name. The input conditionally uses `aria-describedby="category-suggestion-note"`, connecting the explanation to the field for assistive technology. `role="status"` announces the suggestion without interrupting the user. The `.form-field` rule retains the original vertical layout, and `.field-note` uses the existing `--muted` color and a small readable size:
-
-```css
-.form-field { display: grid; gap: 0.4rem; }
-.field-note { color: var(--muted); font-size: 0.72rem; font-weight: 500; }
-```
-
-**Tests: `TransactionForm.test.tsx` lines 6–175**
-
-The `suggestCategory` unit-test group at lines 6–32 exercises all ten category outcomes. Its table covers Food, Housing, Utilities, Transportation, Entertainment, Healthcare, Salary, Freelance, Investment, and Gift. Additional sad-path assertions cover an empty description, an unknown description, and keywords used with the wrong transaction type. A multiple-match case confirms that rule order is deterministic and the first matching category wins.
-
-The `TransactionForm` tests at lines 34–175 cover both existing form behavior and the complete enhancement lifecycle:
-
-- A suggested category is submitted with the normalized transaction and all expected fields reset after success.
-- Income submission and the disabled saving state continue to work.
-- `Weekly groceries` suggests `Food`, displays the status note, permits a `Household` override, and preserves that override when the description changes.
-- `August paycheck` produces no Expense match, becomes `Salary` when switched to Income, and clears when switched back to Expense.
-- An automatic suggestion changes from `Housing` to empty to `Utilities` as the description changes from `rent` to blank to `electric bill`.
-- Manually clearing Category prevents later matching description text from refilling it.
-- A failed save preserves the description, manual category, and no-overwrite guard.
-- A successful save resets the no-overwrite guard, allowing the next transaction to receive a new suggestion.
-
-The full repository command `npm test` runs 7 server tests and 25 client tests. The client total includes 20 form tests plus all original API, filter, and transaction-list tests. `npm run typecheck` checks both TypeScript workspaces, and `npm run build` produces both production builds.
-
-**End-to-end behavior**
-
-1. The user types a description or changes the transaction type.
-2. `updateDescription` or `updateType` checks `categoryWasEdited`.
-3. If the category has not been manually edited, `suggestCategory` lowercases the description and searches the matching type's `categoryRules`.
-4. The first matching rule supplies the category through `setCategory`; no match supplies an empty string.
-5. React renders that value in the existing Category input and shows the accessible `.field-note` message.
-6. If the user edits or clears Category, its `onChange` sets `categoryWasEdited` to `true`, preventing further automatic replacements.
-7. After a successful save, `handleSubmit` resets `categoryWasEdited` to `false` for the next transaction.
+1. The user changes Description or Type.
+2. The local matcher immediately supplies a fallback when a rule matches.
+3. After 350 milliseconds of inactivity, the client posts validated classification context to this app's server.
+4. The server calls Groq only when configured and validates the response shape.
+5. A current, valid AI response replaces the fallback; errors leave it unchanged.
+6. A manual category edit cancels automatic ownership until the transaction saves successfully.

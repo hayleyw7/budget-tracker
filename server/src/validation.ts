@@ -14,3 +14,9 @@ export const transactionFiltersSchema = z.object({
   category: z.string().trim().optional(),
   search: z.string().trim().optional(),
 });
+
+export const categorySuggestionSchema = z.object({
+  description: z.string().trim().min(2).max(120),
+  type: z.enum(transactionTypes),
+  categories: z.array(z.string().trim().min(1).max(60)).max(100).default([]),
+});

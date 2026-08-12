@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { getCategorySuggestion } from '../api';
 import type { TransactionInput, TransactionType } from '../types';
 
 interface TransactionFormProps {
@@ -42,15 +43,54 @@ export function TransactionForm({ categories, isSaving, onSubmit }: TransactionF
   const [type, setType] = useState<TransactionType>('expense');
   const [category, setCategory] = useState('');
   const [categoryWasEdited, setCategoryWasEdited] = useState(false);
+  const [suggestionSource, setSuggestionSource] = useState<'ai' | 'local' | ''>('');
+  const [isSuggesting, setIsSuggesting] = useState(false);
+
+  useEffect(() => {
+    if (categoryWasEdited || description.trim().length < 2) {
+      setIsSuggesting(false);
+      return;
+    }
+    let cancelled = false;
+    const fallback = suggestCategory(description, type);
+    setCategory(fallback);
+    setSuggestionSource(fallback ? 'local' : '');
+    setIsSuggesting(true);
+    const timeout = window.setTimeout(() => {
+      void getCategorySuggestion(description.trim(), type, categories)
+        .then(({ category: suggested }) => {
+          if (!cancelled) {
+            setCategory(suggested);
+            setSuggestionSource('ai');
+          }
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (!cancelled) setIsSuggesting(false);
+        });
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+    };
+  }, [categories, categoryWasEdited, description, type]);
 
   function updateDescription(nextDescription: string) {
     setDescription(nextDescription);
-    if (!categoryWasEdited) setCategory(suggestCategory(nextDescription, type));
+    if (!categoryWasEdited) {
+      const fallback = suggestCategory(nextDescription, type);
+      setCategory(fallback);
+      setSuggestionSource(fallback ? 'local' : '');
+    }
   }
 
   function updateType(nextType: TransactionType) {
     setType(nextType);
-    if (!categoryWasEdited) setCategory(suggestCategory(description, nextType));
+    if (!categoryWasEdited) {
+      const fallback = suggestCategory(description, nextType);
+      setCategory(fallback);
+      setSuggestionSource(fallback ? 'local' : '');
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -68,6 +108,7 @@ export function TransactionForm({ categories, isSaving, onSubmit }: TransactionF
       setAmount('');
       setCategory('');
       setCategoryWasEdited(false);
+      setSuggestionSource('');
     }
   }
 
@@ -158,6 +199,7 @@ export function TransactionForm({ categories, isSaving, onSubmit }: TransactionF
             onChange={(event) => {
               setCategory(event.target.value);
               setCategoryWasEdited(true);
+              setSuggestionSource('');
             }}
             aria-describedby={category && !categoryWasEdited ? 'category-suggestion-note' : undefined}
             placeholder="Food"
@@ -167,9 +209,12 @@ export function TransactionForm({ categories, isSaving, onSubmit }: TransactionF
               <option key={option} value={option} />
             ))}
           </datalist>
+          {isSuggesting && !categoryWasEdited && !category && (
+            <span className="field-note" role="status">Checking for an AI category…</span>
+          )}
           {category && !categoryWasEdited && (
             <span className="field-note" id="category-suggestion-note" role="status">
-              Suggested from the description — you can change it.
+              {suggestionSource === 'ai' ? 'Suggested with AI' : isSuggesting ? 'Suggested locally — checking AI' : 'Suggested locally'} — you can change it.
             </span>
           )}
         </div>
