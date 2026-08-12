@@ -79,6 +79,18 @@ GROQ_MODEL=llama-3.1-8b-instant
 
 `GROQ_MODEL` is optional and defaults to `llama-3.1-8b-instant`. Without a key, or whenever Groq is unavailable, the form retains its local keyword suggestion. The API uses port `3001` by default and accepts `PORT` when another port is needed.
 
+### Optional reviewer key file
+
+An `.env.local` file may be provided separately through a private channel so reviewers can exercise the live AI path without placing a credential in GitHub. If you receive that file:
+
+1. Place it in the repository root beside `package.json`.
+2. Keep the filename exactly `.env.local`; do not add a `VITE_` prefix to either variable.
+3. Run `npm install`, then `npm run dev`.
+4. Open <http://localhost:5173> and enter a description such as `Flight to Denver`.
+5. Wait briefly and confirm the category note changes to “Suggested with AI.”
+
+The file is ignored by Git and read only by the Express server. The application remains fully usable without it through deterministic local suggestions.
+
 ## Available Commands
 
 Run these from the repository root:
