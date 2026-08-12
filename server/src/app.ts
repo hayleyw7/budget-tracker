@@ -13,6 +13,15 @@ export function createApp(store: TransactionStore, categorySuggester?: CategoryS
   app.use(cors());
   app.use(express.json());
 
+  app.get('/', (_request, response) => {
+    response.json({
+      name: 'Budget Tracker API',
+      status: 'ok',
+      health: '/api/health',
+      frontend: 'http://localhost:5173',
+    });
+  });
+
   app.get('/api/health', (_request, response) => {
     response.json({ status: 'ok' });
   });

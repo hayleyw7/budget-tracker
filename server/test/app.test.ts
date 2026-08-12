@@ -32,6 +32,16 @@ describe('transaction API', () => {
     app = createApp(store);
   });
 
+  it('describes the service at the API root', async () => {
+    const response = await request(app).get('/').expect(200);
+    expect(response.body).toEqual({
+      name: 'Budget Tracker API',
+      status: 'ok',
+      health: '/api/health',
+      frontend: 'http://localhost:5173',
+    });
+  });
+
   it('lists and filters transactions', async () => {
     const all = await request(app).get('/api/transactions').expect(200);
     expect(all.body).toEqual([groceries, paycheck]);

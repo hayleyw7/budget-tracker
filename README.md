@@ -55,7 +55,15 @@ Start the API and frontend together:
 npm run dev
 ```
 
-Open <http://localhost:5173>. Vite proxies `/api` requests to the Express server at <http://localhost:3001>.
+`npm run dev` starts both services in watch mode:
+
+| URL | Purpose |
+| --- | --- |
+| <http://localhost:5173> | Budget Tracker web application |
+| <http://localhost:3001> | API information and links |
+| <http://localhost:3001/api/health> | API health check; returns `{"status":"ok"}` |
+
+Open the frontend URL to use the application. Vite proxies browser `/api` requests to the Express server. Press `Ctrl+C` in the terminal to stop both services.
 
 The JSON data file is created automatically at `server/data/transactions.json` after the first transaction is saved. It is intentionally ignored by Git so each local checkout starts empty.
 
@@ -100,6 +108,8 @@ Additional fields are welcome when they support the chosen enhancement and are d
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
+| `GET` | `/` | Return API information and local links |
+| `GET` | `/api/health` | Check whether the API is running |
 | `POST` | `/api/category-suggestion` | Suggest a category using the configured AI provider |
 | `GET` | `/api/transactions` | List transactions; optionally filter by `type`, `category`, or description `search` |
 | `POST` | `/api/transactions` | Create a transaction |
