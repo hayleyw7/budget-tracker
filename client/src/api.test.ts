@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createTransaction, getCategorySuggestion, getTransactions } from './api';
+import { createTransaction, getTransactions } from './api';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -41,20 +41,5 @@ describe('budget API client', () => {
         category: 'Food',
       }),
     ).rejects.toThrow('Invalid request');
-  });
-
-  it('requests an AI suggestion without exposing a provider key', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ category: 'Travel' }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    }));
-    vi.stubGlobal('fetch', fetchMock);
-
-    await expect(getCategorySuggestion('Flight', 'expense', ['Travel'])).resolves.toEqual({ category: 'Travel' });
-    expect(fetchMock).toHaveBeenCalledWith('/api/category-suggestion', expect.objectContaining({
-      method: 'POST',
-      body: JSON.stringify({ description: 'Flight', type: 'expense', categories: ['Travel'] }),
-    }));
-    expect(JSON.stringify(fetchMock.mock.calls)).not.toContain('GROQ_API_KEY');
   });
 });

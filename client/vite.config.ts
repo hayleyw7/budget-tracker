@@ -9,7 +9,7 @@ export default defineConfig({
     },
   },
   test: {
-    environment: 'jsdom',
+    environment: './vitest-environment-node20-jsdom.ts',
     setupFiles: './src/test/setup.ts',
   },
 });
