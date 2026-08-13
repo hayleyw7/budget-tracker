@@ -8,30 +8,6 @@ interface TransactionFormProps {
   onSubmit: (input: TransactionInput) => Promise<boolean>;
 }
 
-const categoryRules: Record<TransactionType, Array<{ category: string; keywords: string[] }>> = {
-  expense: [
-    { category: 'Food', keywords: ['grocery', 'groceries', 'restaurant', 'lunch', 'dinner', 'coffee'] },
-    { category: 'Housing', keywords: ['rent', 'mortgage'] },
-    { category: 'Utilities', keywords: ['electric', 'internet', 'phone', 'utility', 'water'] },
-    { category: 'Transportation', keywords: ['gas', 'fuel', 'parking', 'transit', 'uber', 'lyft'] },
-    { category: 'Entertainment', keywords: ['movie', 'concert', 'streaming', 'game'] },
-    { category: 'Healthcare', keywords: ['doctor', 'dentist', 'medical', 'pharmacy'] },
-  ],
-  income: [
-    { category: 'Salary', keywords: ['paycheck', 'payroll', 'salary', 'wages'] },
-    { category: 'Freelance', keywords: ['client', 'freelance', 'contract'] },
-    { category: 'Investment', keywords: ['dividend', 'interest'] },
-    { category: 'Gift', keywords: ['gift', 'reimbursement'] },
-  ],
-};
-
-export function suggestCategory(description: string, type: TransactionType) {
-  const normalizedDescription = description.toLocaleLowerCase();
-  return categoryRules[type].find(({ keywords }) =>
-    keywords.some((keyword) => normalizedDescription.includes(keyword)),
-  )?.category ?? '';
-}
-
 function today() {
   return new Date().toLocaleDateString('en-CA');
 }
@@ -43,28 +19,31 @@ export function TransactionForm({ categories, isSaving, onSubmit }: TransactionF
   const [type, setType] = useState<TransactionType>('expense');
   const [category, setCategory] = useState('');
   const [categoryWasEdited, setCategoryWasEdited] = useState(false);
-  const [suggestionSource, setSuggestionSource] = useState<'ai' | 'local' | ''>('');
   const [isSuggesting, setIsSuggesting] = useState(false);
+  const [suggestionUnavailable, setSuggestionUnavailable] = useState(false);
 
   useEffect(() => {
     if (categoryWasEdited || description.trim().length < 2) {
       setIsSuggesting(false);
+      setSuggestionUnavailable(false);
+      if (!categoryWasEdited) setCategory('');
       return;
     }
     let cancelled = false;
-    const fallback = suggestCategory(description, type);
-    setCategory(fallback);
-    setSuggestionSource(fallback ? 'local' : '');
+    setCategory('');
+    setSuggestionUnavailable(false);
     setIsSuggesting(true);
     const timeout = window.setTimeout(() => {
       void getCategorySuggestion(description.trim(), type, categories)
         .then(({ category: suggested }) => {
           if (!cancelled) {
             setCategory(suggested);
-            setSuggestionSource('ai');
+            setSuggestionUnavailable(false);
           }
         })
-        .catch(() => undefined)
+        .catch(() => {
+          if (!cancelled) setSuggestionUnavailable(true);
+        })
         .finally(() => {
           if (!cancelled) setIsSuggesting(false);
         });
@@ -77,20 +56,14 @@ export function TransactionForm({ categories, isSaving, onSubmit }: TransactionF
 
   function updateDescription(nextDescription: string) {
     setDescription(nextDescription);
-    if (!categoryWasEdited) {
-      const fallback = suggestCategory(nextDescription, type);
-      setCategory(fallback);
-      setSuggestionSource(fallback ? 'local' : '');
-    }
+    setSuggestionUnavailable(false);
+    if (!categoryWasEdited) setCategory('');
   }
 
   function updateType(nextType: TransactionType) {
     setType(nextType);
-    if (!categoryWasEdited) {
-      const fallback = suggestCategory(description, nextType);
-      setCategory(fallback);
-      setSuggestionSource(fallback ? 'local' : '');
-    }
+    setSuggestionUnavailable(false);
+    if (!categoryWasEdited) setCategory('');
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -108,7 +81,7 @@ export function TransactionForm({ categories, isSaving, onSubmit }: TransactionF
       setAmount('');
       setCategory('');
       setCategoryWasEdited(false);
-      setSuggestionSource('');
+      setSuggestionUnavailable(false);
     }
   }
 
@@ -196,27 +169,31 @@ export function TransactionForm({ categories, isSaving, onSubmit }: TransactionF
             maxLength={60}
             list="category-suggestions"
             value={category}
+            onFocus={(event) => {
+              if (category && !categoryWasEdited) event.currentTarget.select();
+            }}
             onChange={(event) => {
               setCategory(event.target.value);
               setCategoryWasEdited(true);
-              setSuggestionSource('');
+              setSuggestionUnavailable(false);
             }}
-            aria-describedby={category && !categoryWasEdited ? 'category-suggestion-note' : undefined}
-            placeholder="Food"
+            aria-describedby="category-suggestion-note"
+            placeholder="Enter a category"
           />
           <datalist id="category-suggestions">
             {categories.map((option) => (
               <option key={option} value={option} />
             ))}
           </datalist>
-          {isSuggesting && !categoryWasEdited && !category && (
-            <span className="field-note" role="status">Checking for an AI category…</span>
-          )}
-          {category && !categoryWasEdited && (
-            <span className="field-note" id="category-suggestion-note" role="status">
-              {suggestionSource === 'ai' ? 'Suggested with AI' : isSuggesting ? 'Suggested locally — checking AI' : 'Suggested locally'} — you can change it.
-            </span>
-          )}
+          <span className="field-note category-note" id="category-suggestion-note" role="status">
+            {isSuggesting && !categoryWasEdited && !category
+              ? 'Checking for an AI category…'
+              : category && !categoryWasEdited
+                ? 'Suggested with AI — you can change it.'
+                : suggestionUnavailable && !categoryWasEdited
+                  ? 'No AI suggestion — enter a category manually.'
+                  : ''}
+          </span>
         </div>
 
         <button className="primary-button" type="submit" disabled={isSaving}>

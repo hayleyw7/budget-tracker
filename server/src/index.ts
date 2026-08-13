@@ -1,15 +1,15 @@
-import { config } from 'dotenv';
 import { fileURLToPath } from 'node:url';
 import { GroqCategorySuggester } from './category-suggester.js';
 import { createApp } from './app.js';
 import { JsonTransactionStore } from './transaction-store.js';
 
-config({
-  path: [
-    fileURLToPath(new URL('../../.env.local', import.meta.url)),
-    fileURLToPath(new URL('../../.env', import.meta.url)),
-  ],
-});
+for (const environmentFile of ['../../.env.local', '../../.env']) {
+  try {
+    process.loadEnvFile(fileURLToPath(new URL(environmentFile, import.meta.url)));
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
+  }
+}
 
 const port = Number(process.env.PORT) || 3001;
 const dataPath = fileURLToPath(new URL('../data/transactions.json', import.meta.url));

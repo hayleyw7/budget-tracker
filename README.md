@@ -26,6 +26,8 @@ The original take-home exercise is available as [Markdown](docs/assignment-brief
 - Node.js 20.19 or newer
 - npm 10 or newer
 
+The enhancement does not change the project's Node or dependency requirements.
+
 ## Project Structure
 
 The application uses a small npm-workspace monorepo:
@@ -77,7 +79,7 @@ GROQ_API_KEY=your-key
 GROQ_MODEL=llama-3.1-8b-instant
 ```
 
-`GROQ_MODEL` is optional and defaults to `llama-3.1-8b-instant`. Without a key, or whenever Groq is unavailable, the form retains its local keyword suggestion. The API uses port `3001` by default and accepts `PORT` when another port is needed.
+`GROQ_MODEL` is optional and defaults to `llama-3.1-8b-instant`. Without a key, or whenever Groq is unavailable, no automatic suggestion is made and the category remains available for manual entry. The API uses port `3001` by default and accepts `PORT` when another port is needed.
 
 ### Optional reviewer key file
 
@@ -89,7 +91,7 @@ An `.env.local` file may be provided separately through a private channel so rev
 4. Open <http://localhost:5173> and enter a description such as `Flight to Denver`.
 5. Wait briefly and confirm the category note changes to “Suggested with AI.”
 
-The file is ignored by Git and read only by the Express server. The application remains fully usable without it through deterministic local suggestions.
+The file is ignored by Git and read only by the Express server. The application remains fully usable without it; categories are entered manually.
 
 ## Available Commands
 
@@ -101,6 +103,8 @@ Run these from the repository root:
 | `npm run build` | Build both production applications |
 | `npm run typecheck` | Type-check both workspaces |
 | `npm test` | Run the server and client test suites |
+
+The enhancement reuses the existing Vitest, Testing Library, and Supertest setup; it does not introduce a new test framework.
 
 ## Transaction Model
 
@@ -150,7 +154,7 @@ The interface uses semantic sections and tables, associated form labels, visible
 
 ### AI-powered category suggestions
 
-The transaction form suggests a category as a description is entered. A small type-specific keyword matcher responds immediately, then a debounced server request can replace that fallback with a Groq-generated category. The provider key remains server-side, provider failures degrade quietly to the local result, and stale requests cannot overwrite newer input. Suggestions are never locked in: users can replace or clear them, and subsequent description changes preserve that manual choice.
+After the user pauses while entering a transaction description, the form makes a debounced server request for a Groq-generated category. The provider key remains server-side. Without a configured key, or if the provider request fails, no automatic suggestion is made and the user can enter a category manually. Stale requests cannot overwrite newer input, and users can always replace or clear an AI suggestion.
 
 ## Documentation
 
@@ -167,7 +171,7 @@ The transaction form suggests a category as a description is entered. A small ty
 - [x] One meaningful enhancement is complete and documented.
 - [x] TypeScript types are meaningful and avoid unnecessary `any` usage.
 - [x] Accessibility basics are covered.
-- [x] Optional environment variables and fallback behavior are documented.
+- [x] Optional environment variables and no-key behavior are documented.
 - [x] `WRITEUP.md` contains a concise discussion of decisions, AI usage, the enhancement, and next steps.
 
 ## Constraints

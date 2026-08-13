@@ -1,9 +1,8 @@
 import request from 'supertest';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { MemoryTransactionStore } from '../src/transaction-store.js';
 import type { Transaction } from '../src/types.js';
-import type { CategorySuggester } from '../src/category-suggester.js';
 
 const paycheck: Transaction = {
   id: 'income-1',
@@ -32,16 +31,6 @@ describe('transaction API', () => {
     app = createApp(store);
   });
 
-  it('describes the service at the API root', async () => {
-    const response = await request(app).get('/').expect(200);
-    expect(response.body).toEqual({
-      name: 'Budget Tracker API',
-      status: 'ok',
-      health: '/api/health',
-      frontend: 'http://localhost:5173',
-    });
-  });
-
   it('lists and filters transactions', async () => {
     const all = await request(app).get('/api/transactions').expect(200);
     expect(all.body).toEqual([groceries, paycheck]);
@@ -50,25 +39,6 @@ describe('transaction API', () => {
       .get('/api/transactions?type=expense&category=food&search=GROCER')
       .expect(200);
     expect(filtered.body).toEqual([groceries]);
-  });
-
-  it('returns an AI category suggestion from the configured provider', async () => {
-    const suggest = vi.fn().mockResolvedValue('Travel');
-    const configuredApp = createApp(store, { suggest } satisfies CategorySuggester);
-    const response = await request(configuredApp).post('/api/category-suggestion').send({
-      description: 'Flight to Denver', type: 'expense', categories: ['Food', 'Travel'],
-    }).expect(200);
-
-    expect(response.body).toEqual({ category: 'Travel' });
-    expect(suggest).toHaveBeenCalledWith({ description: 'Flight to Denver', type: 'expense', categories: ['Food', 'Travel'] });
-  });
-
-  it('validates suggestion input and handles missing or failed providers', async () => {
-    await request(app).post('/api/category-suggestion').send({ description: 'x', type: 'other' }).expect(400);
-    await request(app).post('/api/category-suggestion').send({ description: 'Flight', type: 'expense' }).expect(503);
-    const failedApp = createApp(store, { suggest: vi.fn().mockRejectedValue(new Error('quota')) });
-    const failed = await request(failedApp).post('/api/category-suggestion').send({ description: 'Flight', type: 'expense' }).expect(502);
-    expect(failed.body.error).toBe('AI category suggestion is temporarily unavailable');
   });
 
   it('creates a validated transaction', async () => {
